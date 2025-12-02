@@ -1,1 +1,0 @@
-const { ethers } = require('hardhat'); async function main() { const [sender] = await ethers.getSigners(); const tx = await sender.sendTransaction({ to: '0x72950A80dd297582c0fB52215B1615F454c251Ea', value: ethers.utils.parseEther('20.0') }); console.log('Sent 20 ETH. Hash:', tx.hash); await tx.wait(); console.log('Done.'); } main().catch(console.error);

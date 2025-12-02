@@ -9,15 +9,15 @@ class BlockchainSplitwise {
 
         // Contract ABI
         this.contractABI = [
-            "function addExpense(string description, uint256 totalAmount, address[] participants, uint256[] shares) public payable",
+            "function addExpense(string description, uint256 totalAmount, address[] participants, uint256[] shares) public",
             "function getBalances() public view returns (tuple(address debtor, address creditor, uint256 amount)[])",
             "function getExpenses() public view returns (tuple(string description, uint256 totalAmount, address payer, address[] participants, uint256[] shares, bool settled, uint256 timestamp)[])",
-            "function settleUp(address creditor) public",
+            "function settleUp(address creditor) public payable",
             "function withdraw() public",
             "function getTotalOwed(address user) public view returns (uint256)",
             "function expenseCount() public view returns (uint256)",
             "function balances(address debtor, address creditor) public view returns (uint256)",
-            "function payerBalances(address payer) public view returns (uint256)",
+            "function withdrawableFunds(address payer) public view returns (uint256)",
             "event ExpenseAdded(uint256 indexed expenseId, address indexed payer, string description, uint256 amount)",
             "event BalanceSettled(address indexed debtor, address indexed creditor, uint256 amount)",
             "event FundsWithdrawn(address indexed payer, uint256 amount)"
@@ -97,6 +97,9 @@ class BlockchainSplitwise {
         document
             .getElementById("refreshExpenses")
             .addEventListener("click", () => this.loadExpenses());
+        document
+            .getElementById("refreshActivity")
+            .addEventListener("click", () => this.loadActivityLog());
     }
 
     setupDemoData() {
@@ -145,8 +148,8 @@ class BlockchainSplitwise {
             this.updateWalletUI(this.userAddress);
             this.showStatus(
                 "✅ Successfully connected! Account: " +
-                    this.userAddress.substring(0, 8) +
-                    "...",
+                this.userAddress.substring(0, 8) +
+                "...",
                 "success"
             );
 
@@ -187,6 +190,8 @@ class BlockchainSplitwise {
         document.getElementById("balancesContainer").innerHTML =
             '<div class="loading">Please connect wallet and load contract</div>';
         document.getElementById("expensesContainer").innerHTML =
+            '<div class="loading">Please load contract first</div>';
+        document.getElementById("activityContainer").innerHTML =
             '<div class="loading">Please load contract first</div>';
 
         this.showStatus(
@@ -286,6 +291,8 @@ This cryptographic signature PROVES you control this MetaMask account!`);
 
             await this.loadBalances();
             await this.loadExpenses();
+            await this.loadActivityLog();
+            this.setupEventListeners();
         } catch (error) {
             console.error(error);
             document.getElementById("contractStatus").innerHTML = `
@@ -353,8 +360,7 @@ This cryptographic signature PROVES you control this MetaMask account!`);
                 description,
                 amountWei,
                 participants,
-                sharesWei,
-                { value: amountWei }
+                sharesWei
             );
             this.showStatus(
                 "Transaction sent! Waiting for confirmation...",
@@ -522,7 +528,7 @@ This cryptographic signature PROVES you control this MetaMask account!`);
         try {
             const amountBN = ethers.BigNumber.from(amountStr);
             const debtor = this.userAddress;
-            
+
             console.log("🔍 Settlement Debug Info:");
             console.log("   Debtor:", debtor);
             console.log("   Creditor:", creditor);
@@ -544,7 +550,7 @@ This cryptographic signature PROVES you control this MetaMask account!`);
 
             try {
                 console.log("   🧪 Simulating transaction...");
-                await this.contract.callStatic.settleUp(creditor);
+                await this.contract.callStatic.settleUp(creditor, { value: amountBN });
                 console.log("   ✅ Simulation passed!");
             } catch (simErr) {
                 console.error("   ❌ Simulation failed:", simErr.message);
@@ -554,14 +560,14 @@ This cryptographic signature PROVES you control this MetaMask account!`);
 
             this.showStatus("Sending settlement transaction...", "info");
             console.log("   📤 Sending transaction...");
-            const tx = await this.contract.settleUp(creditor);
+            const tx = await this.contract.settleUp(creditor, { value: amountBN });
             console.log("   📋 Tx Hash:", tx.hash);
-            
+
             this.showStatus("⏳ Waiting for confirmation...", "info");
             const receipt = await tx.wait();
             console.log("   ✅ Transaction confirmed! Block:", receipt.blockNumber);
             console.log("   💰 " + ethers.utils.formatEther(amountBN) + " ETH transferred to creditor");
-            
+
             this.showStatus("✅ Balance settled! ETH transferred to creditor.", "success");
             await this.loadBalances();
         } catch (error) {
@@ -588,21 +594,135 @@ This cryptographic signature PROVES you control this MetaMask account!`);
         try {
             this.showStatus("Withdrawing settled funds...", "info");
             console.log("📤 Initiating withdrawal...");
-            
+
             const tx = await this.contract.withdraw();
             console.log("📋 Tx Hash:", tx.hash);
-            
+
             this.showStatus("⏳ Waiting for confirmation...", "info");
             const receipt = await tx.wait();
             console.log("✅ Withdrawal confirmed! Block:", receipt.blockNumber);
-            
+
             this.showStatus("✅ Funds withdrawn successfully!", "success");
             await this.loadBalances();
+            // Activity log will update via event listener
         } catch (error) {
             console.error("withdraw error:", error);
             const reason = error?.data?.message || error?.error?.message || error?.message || JSON.stringify(error);
             this.showStatus("❌ Error withdrawing funds: " + reason, "error");
         }
+    }
+
+    async loadActivityLog() {
+        if (!this.contract) return;
+
+        try {
+            document.getElementById("activityContainer").innerHTML =
+                '<div class="loading">Loading activity...</div>';
+
+            const filterSettled = this.contract.filters.BalanceSettled();
+            const filterWithdrawn = this.contract.filters.FundsWithdrawn();
+            const filterExpense = this.contract.filters.ExpenseAdded();
+
+            const [settledEvents, withdrawnEvents, expenseEvents] = await Promise.all([
+                this.contract.queryFilter(filterSettled),
+                this.contract.queryFilter(filterWithdrawn),
+                this.contract.queryFilter(filterExpense)
+            ]);
+
+            const allEvents = [
+                ...settledEvents.map(e => ({ ...e, type: 'settled', timestamp: null })),
+                ...withdrawnEvents.map(e => ({ ...e, type: 'withdrawn', timestamp: null })),
+                ...expenseEvents.map(e => ({ ...e, type: 'expense', timestamp: null }))
+            ].sort((a, b) => b.blockNumber - a.blockNumber);
+
+            const container = document.getElementById("activityContainer");
+
+            if (allEvents.length === 0) {
+                container.innerHTML = '<div class="expense-item">No recent activity.</div>';
+                return;
+            }
+
+            let html = "";
+
+            // Limit to last 10 events
+            const recentEvents = allEvents.slice(0, 10);
+
+            for (const event of recentEvents) {
+                let icon = "❓";
+                let title = "Unknown Event";
+                let details = "";
+                let amount = "0";
+
+                if (event.type === 'settled') {
+                    icon = "🤝";
+                    title = "Balance Settled";
+                    amount = ethers.utils.formatEther(event.args.amount);
+                    details = `From: ${event.args.debtor.substring(0, 6)}... To: ${event.args.creditor.substring(0, 6)}...`;
+                } else if (event.type === 'withdrawn') {
+                    icon = "💸";
+                    title = "Funds Withdrawn";
+                    amount = ethers.utils.formatEther(event.args.amount);
+                    details = `By: ${event.args.payer.substring(0, 6)}...`;
+                } else if (event.type === 'expense') {
+                    icon = "🧾";
+                    title = "New Expense";
+                    amount = ethers.utils.formatEther(event.args.amount);
+                    details = `${event.args.description}`;
+                }
+
+                html += `
+                    <div class="expense-item" style="border-left: 4px solid #6366f1;">
+                        <div class="expense-header">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <span style="font-size: 1.2em;">${icon}</span>
+                                <strong>${title}</strong>
+                            </div>
+                            <div class="expense-amount">${amount} ETH</div>
+                        </div>
+                        <div class="expense-details">
+                            <div>${details}</div>
+                            <div>Block: ${event.blockNumber}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+
+        } catch (error) {
+            console.error("loadActivityLog error:", error);
+            document.getElementById("activityContainer").innerHTML =
+                '<div class="expense-item">Error loading activity</div>';
+        }
+    }
+
+    setupEventListeners() {
+        if (!this.contract) return;
+
+        // Remove existing listeners to avoid duplicates if called multiple times
+        this.contract.removeAllListeners();
+
+        this.contract.on("BalanceSettled", (debtor, creditor, amount, event) => {
+            console.log("Event: BalanceSettled");
+            this.showStatus(`🔔 New Settlement: ${ethers.utils.formatEther(amount)} ETH`, "info");
+            this.loadActivityLog();
+            this.loadBalances();
+        });
+
+        this.contract.on("FundsWithdrawn", (payer, amount, event) => {
+            console.log("Event: FundsWithdrawn");
+            this.showStatus(`🔔 Funds Withdrawn: ${ethers.utils.formatEther(amount)} ETH`, "success");
+            this.loadActivityLog();
+            this.loadBalances();
+        });
+
+        this.contract.on("ExpenseAdded", (id, payer, desc, amount, event) => {
+            console.log("Event: ExpenseAdded");
+            this.showStatus(`🔔 New Expense: ${desc}`, "info");
+            this.loadActivityLog();
+            this.loadBalances();
+            this.loadExpenses();
+        });
     }
 }
 

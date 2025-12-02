@@ -1,14 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Blockchain Splitwise - Expense Sharing DApp</title>
     <link rel="stylesheet" href="style.css">
-    
+
     <!-- LOCAL ETHERES.JS -->
     <script src="ethers.js"></script>
 </head>
+
 <body>
     <div class="container">
         <!-- Header -->
@@ -35,8 +37,8 @@
                 <h2>📄 Smart Contract</h2>
                 <div class="contract-setup">
                     <label>Contract Address:</label>
-                    <input type="text" id="contractAddress" placeholder="0x..." 
-                           value="0x5FbDB2315678afecb367f032d93F642f64180aa3">
+                    <input type="text" id="contractAddress" placeholder="0x..."
+                        value="0x5FbDB2315678afecb367f032d93F642f64180aa3">
                     <button id="loadContract" class="btn btn-secondary">Load Contract</button>
                 </div>
                 <div id="contractStatus" class="status-box"></div>
@@ -50,22 +52,22 @@
                         <label>Description:</label>
                         <input type="text" id="description" placeholder="Dinner, Rent, Groceries..." required>
                     </div>
-                    
+
                     <div class="form-group">
                         <label>Total Amount (ETH):</label>
                         <input type="number" id="amount" step="0.001" min="0.001" placeholder="0.1" required>
                     </div>
-                    
+
                     <div class="form-group">
                         <label>Participants (comma separated addresses):</label>
                         <textarea id="participants" placeholder="0x123..., 0x456..." required></textarea>
                     </div>
-                    
+
                     <div class="form-group">
                         <label>Shares (comma separated ETH amounts):</label>
                         <textarea id="shares" placeholder="0.05, 0.05" required></textarea>
                     </div>
-                    
+
                     <button type="submit" class="btn btn-success">Add Expense to Blockchain</button>
                 </form>
             </section>
@@ -77,7 +79,8 @@
                     <div class="card-header">
                         <h2>💰 Your Balances</h2>
                         <button id="refreshBalances" class="btn btn-outline">Refresh</button>
-                        <button id="withdrawFunds" class="btn btn-success" onclick="app.withdrawSettledFunds()" style="margin-left: 10px;">Withdraw Funds</button>
+                        <button id="withdrawFunds" class="btn btn-success" onclick="app.withdrawSettledFunds()"
+                            style="margin-left: 10px;">Withdraw Funds</button>
                     </div>
                     <div id="balancesContainer">
                         <div class="loading">Please connect wallet and load contract</div>
@@ -94,6 +97,17 @@
                         <div class="loading">Please load contract first</div>
                     </div>
                 </section>
+
+                <!-- Recent Activity Section -->
+                <section class="card">
+                    <div class="card-header">
+                        <h2>🔔 Recent Activity</h2>
+                        <button id="refreshActivity" class="btn btn-outline">Refresh</button>
+                    </div>
+                    <div id="activityContainer">
+                        <div class="loading">Please load contract first</div>
+                    </div>
+                </section>
             </div>
         </main>
 
@@ -103,4 +117,5 @@
 
     <script src="app.js"></script>
 </body>
+
 </html>
