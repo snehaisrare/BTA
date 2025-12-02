@@ -1,0 +1,19 @@
+{
+  "name": "splitwise-blockchain-dapp",
+  "version": "1.0.0",
+  "description": "Blockchain-based expense sharing app",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "python -m http.server 3000",
+    "compile": "npx hardhat compile",
+    "node": "npx hardhat node",
+    "deploy": "npx hardhat run scripts/deploy-local.js --network localhost"
+  },
+  "devDependencies": {
+    "hardhat": "^2.27.0"
+  },
+  "dependencies": {
+    "@nomiclabs/hardhat-ethers": "^2.2.3",
+    "ethers": "^5.8.0"
+  }
+}

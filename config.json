@@ -1,0 +1,18 @@
+{
+  "project": {
+    "name": "Blockchain Splitwise DApp",
+    "version": "1.0.0",
+    "description": "A decentralized expense sharing application on Ethereum blockchain"
+  },
+  "networks": {
+    "localhost": "http://127.0.0.1:8545",
+    "sepolia": "https://sepolia.infura.io/v3/your-project-id",
+    "mainnet": "https://mainnet.infura.io/v3/your-project-id"
+  },
+  "contracts": {
+    "Splitwise": {
+      "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "abi": "./contracts/Splitwise.sol"
+    }
+  }
+}
