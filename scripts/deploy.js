@@ -45,31 +45,6 @@ async function main() {
   await splitwise.deployed();
 
   console.log("✅ Splitwise deployed at:", splitwise.address);
-
-  // 6) 🎯 ADD MONEY TO YOUR PERSONAL ACCOUNT
-  console.log("\n💰 Adding 50 ETH to your personal account...");
-  
-  const personalAccount = "0x3aB623b1c37FA332acC76596934e3d2D82ef6a4b";
-  
-  // Check balance before
-  const balanceBefore = await provider.getBalance(personalAccount);
-  console.log("Balance before:", ethers.utils.formatEther(balanceBefore), "ETH");
-  
-  // Send 50 ETH
-  const tx = await wallet.sendTransaction({
-    to: personalAccount,
-    value: ethers.utils.parseEther("50.0")
-  });
-  
-  console.log("📤 Transaction sent! Hash:", tx.hash);
-  
-  // Wait for confirmation
-  await tx.wait();
-  
-  // Check balance after
-  const balanceAfter = await provider.getBalance(personalAccount);
-  console.log("✅ Balance after:", ethers.utils.formatEther(balanceAfter), "ETH");
-  console.log("🎉 50 ETH added to:", personalAccount);
 }
 
 main().catch((error) => {
